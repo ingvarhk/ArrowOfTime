@@ -83,20 +83,50 @@ class VisibilityGraph:
     # Degree distribution
     def degree_dist(self, direction : str, showPlot = False, lnAxis = False):
         if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
+        if direction not in ["in", "out"]: raise Exception("You must specify direction 'in' or 'out'.")
 
         if direction == "in": degrees = self.in_degrees # Liste over hver nodes in-degree
         elif direction == "out": degrees = self.out_degrees # Liste over hver nodes out-degree
         else: raise Exception("You must specify direction 'in' or 'out'.")
 
         if showPlot:
-            hyp, _ = plt.hist(degrees, max(degrees)) # Histogram som viser fordelingen af disse
+            plt.hist(degrees, max(degrees)) # Histogram som viser fordelingen af disse
             plt.title(direction.capitalize() + " degree distribution")
 
             if lnAxis: plt.yscale('log'); plt.xscale('log')
             plt.show()
         
-        return hyp
-    
+        return degrees
+
+    def degree_degree_dist(self, direction: str, bins: int = None, normalize: bool = False, showPlot: bool = False, plot3d: bool = False):
+        if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
+        if direction not in ["in", "out"]: raise Exception("You must specify direction 'in' or 'out'.")
+
+        if direction == "out":
+            degrees = self.G.out_degree
+            neighbours = self.G.successors # TODo: Make sure that this is the correct way of looking at the neighbors???
+        else:
+            degrees = self.G.in_degree
+            neighbours = self.G.predecessors
+
+        par = []
+        for n in self.G.nodes():
+            k = degrees(n)
+            for nbr in neighbours(n):
+                k2 = degrees(nbr)
+                par.append([k, k2])
+
+        degree_degrees = np.array(par)
+        print(degree_degrees)
+
+        k = degree_degrees[:, 0] # Liste over hver nodes in/out-degree
+        kk = degree_degrees[:, 1] # Liste over hver nodes in/out-degree for deres naboer
+        
+        max_k = int(max(k.max(), kk.max()))
+        tabel, _, _ = np.histogram2d(k, kk, bins=max_k + 1, range=[[0, max_k + 1], [0, max_k + 1]])
+
+        return tabel
+
     # Tegn tidsserien
     def plot_time_series(self):
         plt.vlines(self.time_series[0], ymin=0, ymax=self.time_series[1], colors='r', linestyles="solid")
@@ -136,6 +166,8 @@ class VisibilityGraph:
     
     # Udregner Kullback-Leibler divergence mellem in-degree og out-degree fordelingerne
     def get_kld(self):
+        if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree to compare.")
+
         # Løs problem med, at in/out har forskellig antal bins og derfor ikke kan sammenlignes
         max_degree = max(max(self.out_degrees), max(self.in_degrees))
 
@@ -153,3 +185,16 @@ class VisibilityGraph:
 
         KLD_0 = KLD(hyp_out, hyp_in)
         return KLD_0
+
+
+dg = DataGenerator(N=100)
+ts = dg.ou_fourier(tau=10.0)
+
+vg = VisibilityGraph(ts)
+vg.plot_time_series()
+# Joint distribution P(k, k') over directed edges (out-degree pairs)
+_, H_out  = vg.degree_degree_dist("out", showPlot=True)
+_, H_in  = vg.degree_degree_dist("in", showPlot=True)
+
+print("hist", H_out)
+print("hist", H_in)
