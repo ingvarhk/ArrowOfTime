@@ -185,16 +185,3 @@ class VisibilityGraph:
 
         KLD_0 = KLD(hyp_out, hyp_in)
         return KLD_0
-
-
-dg = DataGenerator(N=100)
-ts = dg.ou_fourier(tau=10.0)
-
-vg = VisibilityGraph(ts)
-vg.plot_time_series()
-# Joint distribution P(k, k') over directed edges (out-degree pairs)
-_, H_out  = vg.degree_degree_dist("out", showPlot=True)
-_, H_in  = vg.degree_degree_dist("in", showPlot=True)
-
-print("hist", H_out)
-print("hist", H_in)
