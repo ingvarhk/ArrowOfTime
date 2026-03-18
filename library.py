@@ -188,11 +188,36 @@ class VisibilityGraph:
         plt.figure()
         plt.vlines(self.time_series[0], ymin=0, ymax=self.time_series[1], colors='r', linestyles="solid")
         for edge in self.G.edges():
-            t1, t2 = edge
-            y1, y2 = self.time_series[1][t1], self.time_series[1][t2]
+            t1, t2 = self.time_series[0][edge[0]], self.time_series[0][edge[1]]
+            y1, y2 = self.time_series[1][edge[0]], self.time_series[1][edge[1]]
 
             y = max(y1, y2) if y1 < 0 and y2 < 0 else min(y1, y2) # Find det laveste punkt mellem de to noder
             plt.plot([t1, t2], [y, y], 'b-')
+        plt.show()
+
+
+    def plot_horizontal_visibility(self):
+        plt.figure()
+        
+        # Hent tider (x) og værdier (y) for nemhedens skyld
+        x_val = self.time_series[0]
+        y_val = self.time_series[1]
+        
+        # Tegn de røde søjler korrekt
+        plt.vlines(x_val, ymin=0, ymax=y_val, colors='r', linestyles="solid")
+        
+        for edge in self.G.edges():
+            idx1, idx2 = edge
+            # Find de faktiske tidsværdier (x-koordinater) for noderne
+            t1, t2 = x_val[idx1], x_val[idx2]
+            y1, y2 = y_val[idx1], y_val[idx2]
+
+            # HVG logik: Linjen tegnes ved den mindste af de to højder
+            y = min(y1, y2) 
+            
+            # Tegn den blå linje mellem de korrekte tids-punkter
+            plt.plot([t1, t2], [y, y], 'b-', linewidth=1)
+            
         plt.show()
 
 
@@ -218,31 +243,31 @@ class VisibilityGraph:
         G_undirected = self.G.to_undirected()
         return nx.average_clustering(G_undirected)
     
+
     # Udregner Kullback-Leibler divergence mellem in-degree og out-degree fordelingerne
-    def get_kld(self, degree_degree: bool = False):
+    def get_kld(self, degree_degree: bool = False, epsilon: float = 1e-10):
         if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree to compare.")
 
-        if degree_degree:
-            hyp_out = self.degree_degree_dist("out").flatten()
-            hyp_in = self.degree_degree_dist("in").flatten()
-        else:
-            # Find degree distribution for både in og out
-            hyp_out = self.degree_dist("out")
-            hyp_in = self.degree_dist("in")
+        out = self.degree_degree_dist("out") if degree_degree else self.degree_dist("out")
+        inn = self.degree_degree_dist("in")  if degree_degree else self.degree_dist("in")
 
-        # Pad to same length
-        max_len = max(len(hyp_out), len(hyp_in))
-        P = np.zeros(max_len)
-        P[:len(hyp_out)] = hyp_out
-        Q = np.zeros(max_len)
-        Q[:len(hyp_in)] = hyp_in
+        # make 2D
+        out = out[:, None] if out.ndim == 1 else out
+        inn = inn[:, None] if inn.ndim == 1 else inn
 
-        # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0.
-        P = P + 1e-10
-        Q = Q + 1e-10
+        # pad
+        shape = (max(out.shape[0], inn.shape[0]), max(out.shape[1], inn.shape[1]))
+        out_pad = np.zeros(shape); in_pad = np.zeros(shape)
+        out_pad[:out.shape[0], :out.shape[1]] = out
+        in_pad[:inn.shape[0],  :inn.shape[1]] = inn
 
+        # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0
         # Normalsér, da KLD kun virker for sandsynlighedsfordelinger (med areal 1)
-        P = P / np.sum(P)
-        Q = Q / np.sum(Q)
+        out_pad = (out_pad + epsilon) / np.sum(out_pad + epsilon)
+        in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
 
-        return KLD(P, Q)
+        # Beregner KLD med Augusts magiske ligning (gennem chat)
+        out_x = np.sum(out_pad, axis=1, keepdims=True)
+        inner = np.sum((out_pad / out_x) * np.log((out_pad / out_x) / (in_pad / out_x)), axis=1)
+
+        return np.sum(out_x.flatten() * inner)
