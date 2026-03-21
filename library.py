@@ -1,3 +1,5 @@
+from math import tau
+
 import numpy as np
 import numpy.random as r
 import matplotlib.pyplot as plt
@@ -81,7 +83,10 @@ class DataGenerator:
         u = np.random.randn(self.N)     #1) Gauss(0,1,N)
         u_hat = np.fft.fft(u)           #2) FFT
 
-        C = np.exp(-self.t / tau)       # Korelationsfunktion
+        r = np.arange(self.N)
+        r = np.minimum(r, self.N - r)   # periodic distance
+        C = np.exp(-r / tau)
+        #C = np.exp(-self.t / tau)       # Korelationsfunktion
 
         S = np.real(np.fft.fft(C))
         S0 = S - S.min()                #3) Minimal subtraction procedure med C-funktion (short range korelationsfunktion)
