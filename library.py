@@ -29,6 +29,7 @@ class DataParser:
         out = loadmat("data/" + data_struct[file])
         spikes = out["spikes"][0][0]
 
+        self.number_of_neurons = len(spikes[1][0])
         self.data = {}
         # Opdeler ift. om der er antal frames eller tid på aksen
         self.data["Frames"] = [neuron.transpose()[0] for neuron in spikes[1][0]]
@@ -148,7 +149,7 @@ class VisibilityGraph:
             plt.xticks(range(min(degrees), max(degrees) + 1))
 
             if lnAxis: plt.yscale('log'); plt.xscale('log')
-            plt.show()
+            #plt.show()
         
         degree_dist, _ = np.histogram(degrees, bins=max(degrees)+1)
         return degree_dist
@@ -186,7 +187,6 @@ class VisibilityGraph:
     def plot_time_series(self):
         plt.vlines(self.time_series[0], ymin=0, ymax=self.time_series[1], colors='r', linestyles="solid")
         plt.show()
-    
 
     # Tegner vandrette linjer mellem hver søjle i tidsserien (HVG visualisering)
     def plot_horizontal_visibility(self):
@@ -264,7 +264,7 @@ class VisibilityGraph:
         shape = (max(out.shape[0], inn.shape[0]), max(out.shape[1], inn.shape[1]))
         out_pad = np.zeros(shape); in_pad = np.zeros(shape)
         out_pad[:out.shape[0], :out.shape[1]] = out
-        in_pad[:inn.shape[0],  :inn.shape[1]] = inn
+        in_pad[:inn.shape[0], :inn.shape[1]] = inn
 
         # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0
         # Normalsér, da KLD kun virker for sandsynlighedsfordelinger (med areal 1)
@@ -276,3 +276,41 @@ class VisibilityGraph:
         inner = np.sum((out_pad / out_x) * np.log((out_pad / out_x) / (in_pad / out_x)), axis=1)
 
         return np.sum(out_x.flatten() * inner)
+
+
+    # Udregner Jensen-Shannon divergence mellem in-degree og out-degree fordelingerne
+    def get_jsd(self, degree_degree: bool = False, epsilon: float = 1e-10):
+        if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree to compare.")
+
+        out = self.degree_degree_dist("out") if degree_degree else self.degree_dist("out")
+        inn = self.degree_degree_dist("in") if degree_degree else self.degree_dist("in")
+
+        # make 2D
+        out = out[:, None] if out.ndim == 1 else out
+        inn = inn[:, None] if inn.ndim == 1 else inn
+
+        # pad
+        shape = (max(out.shape[0], inn.shape[0]), max(out.shape[1], inn.shape[1]))
+        out_pad = np.zeros(shape); in_pad = np.zeros(shape)
+        out_pad[:out.shape[0], :out.shape[1]] = out
+        in_pad[:inn.shape[0], :inn.shape[1]] = inn
+
+        # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0
+        # Normalsér, da KLD kun virker for sandsynlighedsfordelinger (med areal 1)
+        out_pad = (out_pad + epsilon) / np.sum(out_pad + epsilon)
+        in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
+
+        def kld(p, q):
+            # Beregner KLD med Augusts magiske ligning (gennem chat)
+            p_x = np.sum(p, axis=1, keepdims=True)
+            inner = np.sum((p / p_x) * np.log2((p / p_x) / (q / p_x)), axis=1)
+
+            return np.sum(p_x.flatten() * inner)
+
+        # Midterfordeling
+        M = 0.5 * (out_pad + in_pad)
+
+        # Jensen–Shannon divergence
+        jsd = 0.5 * kld(out_pad, M) + 0.5 * kld(in_pad, M)
+
+        return jsd
