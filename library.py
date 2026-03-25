@@ -77,7 +77,7 @@ class DataGenerator:
 
 
     # Korreleret data (Ornstein-Uhlenbeck)
-    def ou_fourier(self, tau: float = 10.0):
+    def ou_fourier(self, tau: float = 0.5):
         # Funktion der genererer et 'short range' korreleret datasæt med N punkter. Tau afgør hvor hurtigt degree-distribution aftager.
         # u_hat og x_hat er variable i 'Fourier-rummet'.
 
@@ -248,7 +248,7 @@ class VisibilityGraph:
     
 
     # Udregner Kullback-Leibler divergence mellem in-degree og out-degree fordelingerne
-    def get_kld(self, degree_degree: bool = False, epsilon: float = 1e-10):
+    def get_kld(self, degree_degree: bool = False, epsilon: float = 1e-4):
         if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree to compare.")
 
         out = self.degree_degree_dist("out") if degree_degree else self.degree_dist("out")
