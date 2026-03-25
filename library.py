@@ -266,11 +266,22 @@ class VisibilityGraph:
         out_pad = (out_pad + epsilon) / np.sum(out_pad + epsilon)
         in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
 
-        # Beregner KLD med Augusts magiske ligning (gennem chat)
-        out_x = np.sum(out_pad, axis=1, keepdims=True)
-        inner = np.sum((out_pad / out_x) * np.log((out_pad / out_x) / (in_pad / out_x)), axis=1)
+        # marginal distributions p(k) and q(k)
+        p_k = np.sum(out_pad, axis=1, keepdims=True)
+        q_k = np.sum(in_pad, axis=1, keepdims=True)
 
-        return np.sum(out_x.flatten() * inner)
+        # conditional distributions p(k'|k) and q(k'|k)
+        p_cond = out_pad / p_k
+        q_cond = in_pad / q_k
+
+        # KL between conditionals
+        cond_kl = np.sum(p_cond * np.log(p_cond / q_cond), axis=1)
+
+        # KL between marginals
+        marginal_kl = np.sum(p_k.flatten() * np.log(p_k.flatten() / q_k.flatten()))
+
+        # full KL (chain rule)
+        return marginal_kl + np.sum(p_k.flatten() * cond_kl)
 
 
     # Udregner Jensen-Shannon divergence mellem in-degree og out-degree fordelingerne
