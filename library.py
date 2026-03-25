@@ -134,16 +134,17 @@ class VisibilityGraph:
 
 
     # Degree distribution, P(k)
-    def degree_dist(self, direction : str, showPlot: bool = False, lnAxis: bool = False):
-        if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
-        if direction not in ["in", "out"]: raise Exception("You must specify direction 'in' or 'out'.")
+    def degree_dist(self, direction = "undirected", showPlot: bool = False, lnAxis: bool = False):
+        # if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
+        if direction not in ["in", "out", "undirected"]: raise Exception("You must specify direction 'in', 'out', or 'undirected'.")
 
-        # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
-        degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
-        #print("Degrees:", degrees)
+        if direction is "undirected": degrees = np.array(self.G.degree())[0:,1]
+        else: # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
+            degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
+            #print("Degrees:", degrees)
 
+        bins = np.arange(-0.5, max(degrees) + 1.5, 1)
         if showPlot:
-            bins = np.arange(min(degrees) - 0.5, max(degrees) + 1.5, 1)
             plt.hist(degrees-0.5, bins, edgecolor='black', linewidth=1.2, rwidth=0.7) # Histogram som viser fordelingen af disse
             plt.title(direction.capitalize() + " degree distribution")
             plt.xticks(range(min(degrees), max(degrees) + 1))
@@ -151,7 +152,7 @@ class VisibilityGraph:
             if lnAxis: plt.yscale('log'); plt.xscale('log')
             #plt.show()
         
-        degree_dist, _ = np.histogram(degrees, bins=max(degrees)+1)
+        degree_dist, _ = np.histogram(degrees, bins=bins)
         return degree_dist
 
 
