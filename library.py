@@ -133,14 +133,12 @@ class VisibilityGraph:
 
 
     # Degree distribution, P(k)
-    def degree_dist(self, direction = "undirected", showPlot: bool = False, lnAxis: bool = False):
-        # if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
-        if direction not in ["in", "out", "undirected"]: raise Exception("You must specify direction 'in', 'out', or 'undirected'.")
+    def degree_dist(self, direction = "in", showPlot: bool = False, lnAxis: bool = False):
+        if not self.directional and direction not in ["in", "out"]: raise Exception("You must specify direction 'in', 'out', or use on undirected graph.")
 
-        if direction is "undirected": degrees = np.array(self.G.degree())[0:,1]
-        else: # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
-            degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
-            #print("Degrees:", degrees)
+        if self.directional == False: degrees = np.array(self.G.degree())[0:,1]
+        # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
+        else: degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
 
         bins = np.arange(-0.5, max(degrees) + 1.5, 1)
         if showPlot:
