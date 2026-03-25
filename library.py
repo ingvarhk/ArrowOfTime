@@ -77,7 +77,7 @@ class DataGenerator:
 
 
     # Korreleret data (Ornstein-Uhlenbeck)
-    def ou_fourier(self, tau: float = 10.0):
+    def ou_fourier(self, tau: float = 0.5):
         # Funktion der genererer et 'short range' korreleret datasæt med N punkter. Tau afgør hvor hurtigt degree-distribution aftager.
         # u_hat og x_hat er variable i 'Fourier-rummet'.
 
