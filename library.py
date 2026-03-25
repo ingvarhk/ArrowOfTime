@@ -104,8 +104,7 @@ class DataGenerator:
         y = r.uniform(0, 1)
         X = [x]
         for i in range(self.N-1):
-            x = (x + y) % 1
-            y = (x + 2*y) % 1
+            x, y = (x + y) % 1, (x + 2*y) % 1
             X.append(x)
         return np.array([self.t, X])
 
@@ -268,25 +267,15 @@ class VisibilityGraph:
 
         # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0
         # Normalsér, da KLD kun virker for sandsynlighedsfordelinger (med areal 1)
-        out_pad = (out_pad + epsilon) / np.sum(out_pad + epsilon)
-        in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
+        out_pad = out_pad + epsilon
+        in_pad  = in_pad  + epsilon
 
-        # marginal distributions p(k) and q(k)
-        p_k = np.sum(out_pad, axis=1, keepdims=True)
-        q_k = np.sum(in_pad, axis=1, keepdims=True)
+        # Normalsér så de bliver sandsynlighedsfordelinger
+        p = out_pad / np.sum(out_pad)
+        q = in_pad  / np.sum(in_pad)
 
-        # conditional distributions p(k'|k) and q(k'|k)
-        p_cond = out_pad / p_k
-        q_cond = in_pad / q_k
-
-        # KL between conditionals
-        cond_kl = np.sum(p_cond * np.log(p_cond / q_cond), axis=1)
-
-        # KL between marginals
-        marginal_kl = np.sum(p_k.flatten() * np.log(p_k.flatten() / q_k.flatten()))
-
-        # full KL (chain rule)
-        return marginal_kl + np.sum(p_k.flatten() * cond_kl)
+        # KL divergence direkte fra definitionen
+        return np.sum(p * np.log(p / q))
 
 
     # Udregner Jensen-Shannon divergence mellem in-degree og out-degree fordelingerne
