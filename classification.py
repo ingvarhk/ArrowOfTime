@@ -2,20 +2,35 @@ import numpy as np
 from library import DataGenerator, VisibilityGraph
 
 generator = DataGenerator(1_000_000)
-ts_konservativ = generator.arnolds()
-ts_dissipativ = generator.logistic_map()
 
-hvg_konservativ = VisibilityGraph(ts_konservativ)
-hvg_dissipativ = VisibilityGraph(ts_dissipativ)
+kld_konservativ = []
+kld_dissipativ = []
 
-print(hvg_konservativ.get_kld())
-print(hvg_dissipativ.get_kld())
+kld_dd_konservativ = []
+kld_dd_dissipativ = []
 
-# DD results
+for i in range(0, 100):
+    ts = generator.arnolds()
+    hvg = VisibilityGraph(ts)
+    kld_konservativ.append(hvg.get_kld())
+    kld_dd_konservativ.append(hvg.get_kld(True))
 
-#0.0003830773310075052
-#2.955585855361856
+    del ts
+    del hvg
 
-# D
-#2.207771504019815e-06
-#0.38659604108105844
+    ts = generator.logistic_map()
+    hvg = VisibilityGraph(ts)
+    kld_dissipativ.append(hvg.get_kld())
+    kld_dd_dissipativ.append(hvg.get_kld(True))
+
+    del ts
+    del hvg
+
+    print(i)
+
+print("")
+print("MEAN: KLD (arnold):", np.mean(kld_konservativ))
+print("MEAN: KLD (logistic):", np.mean(kld_dissipativ))
+print("")
+print("MEAN: KLD (arnold), degree-degree:", np.mean(kld_dd_konservativ))
+print("MEAN: KLD (logistic), degree-degree:", np.mean(kld_dd_dissipativ))

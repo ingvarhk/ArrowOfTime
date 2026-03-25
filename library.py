@@ -104,8 +104,7 @@ class DataGenerator:
         y = r.uniform(0, 1)
         X = [x]
         for i in range(self.N-1):
-            x = (x + y) % 1
-            y = (x + 2*y) % 1
+            x, y = (x + y) % 1, (x + 2*y) % 1
             X.append(x)
         return np.array([self.t, X])
 
@@ -134,14 +133,12 @@ class VisibilityGraph:
 
 
     # Degree distribution, P(k)
-    def degree_dist(self, direction = "undirected", showPlot: bool = False, lnAxis: bool = False):
-        # if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree.")
-        if direction not in ["in", "out", "undirected"]: raise Exception("You must specify direction 'in', 'out', or 'undirected'.")
+    def degree_dist(self, direction = "in", showPlot: bool = False, lnAxis: bool = False):
+        if not self.directional and direction not in ["in", "out"]: raise Exception("You must specify direction 'in', 'out', or use on undirected graph.")
 
-        if direction is "undirected": degrees = np.array(self.G.degree())[0:,1]
-        else: # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
-            degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
-            #print("Degrees:", degrees)
+        if self.directional == False: degrees = np.array(self.G.degree())[0:,1]
+        # Udregner enten in-degree eller out-degree for hver node, afhængigt af den angivne retning
+        else: degrees = np.array(self.G.out_degree() if direction == "out" else self.G.in_degree())[0:,1]
 
         bins = np.arange(-0.5, max(degrees) + 1.5, 1)
         if showPlot:
@@ -251,7 +248,7 @@ class VisibilityGraph:
     
 
     # Udregner Kullback-Leibler divergence mellem in-degree og out-degree fordelingerne
-    def get_kld(self, degree_degree: bool = False, epsilon: float = 1e-10):
+    def get_kld(self, degree_degree: bool = False, epsilon: float = 1e-4):
         if not self.directional: raise Exception("This graph is undirected, so there is no 'in' or 'out' degree to compare.")
 
         out = self.degree_degree_dist("out") if degree_degree else self.degree_dist("out")
@@ -269,14 +266,15 @@ class VisibilityGraph:
 
         # Undgå nul-værdier, da KLD (og log) ikke er defineret for 0
         # Normalsér, da KLD kun virker for sandsynlighedsfordelinger (med areal 1)
-        out_pad = (out_pad + epsilon) / np.sum(out_pad + epsilon)
-        in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
+        out_pad = out_pad + epsilon
+        in_pad  = in_pad  + epsilon
 
-        # Beregner KLD med Augusts magiske ligning (gennem chat)
-        out_x = np.sum(out_pad, axis=1, keepdims=True)
-        inner = np.sum((out_pad / out_x) * np.log((out_pad / out_x) / (in_pad / out_x)), axis=1)
+        # Normalsér så de bliver sandsynlighedsfordelinger
+        p = out_pad / np.sum(out_pad)
+        q = in_pad  / np.sum(in_pad)
 
-        return np.sum(out_x.flatten() * inner)
+        # KL divergence direkte fra definitionen
+        return np.sum(p * np.log(p / q))
 
 
     # Udregner Jensen-Shannon divergence mellem in-degree og out-degree fordelingerne
