@@ -216,7 +216,7 @@ class VisibilityGraph:
             y1, y2 = y_val[idx1], y_val[idx2]
 
             # HVG logik: Linjen tegnes ved den mindste af de to højder
-            y = min(y1, y2) 
+            y = min(y1, y2)
             
             # Tegn den blå linje mellem de korrekte tids-punkter
             plt.plot([t1, t2], [y, y], 'b-', linewidth=1)
@@ -300,11 +300,7 @@ class VisibilityGraph:
         in_pad  = (in_pad  + epsilon) / np.sum(in_pad  + epsilon)
 
         def kld(p, q):
-            # Beregner KLD med Augusts magiske ligning (gennem chat)
-            p_x = np.sum(p, axis=1, keepdims=True)
-            inner = np.sum((p / p_x) * np.log2((p / p_x) / (q / p_x)), axis=1)
-
-            return np.sum(p_x.flatten() * inner)
+            return np.sum(p * np.log(p / q))
 
         # Midterfordeling
         M = 0.5 * (out_pad + in_pad)
