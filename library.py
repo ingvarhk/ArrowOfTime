@@ -1,5 +1,3 @@
-from math import tau
-
 import numpy as np
 import numpy.random as r
 import matplotlib.pyplot as plt
@@ -9,7 +7,7 @@ from networkx.drawing.nx_pydot import graphviz_layout
 
 from ts2vg import HorizontalVG
 
-from scipy.stats import entropy as KLD
+from scipy.optimize import curve_fit
 from scipy.io import loadmat
 
 
@@ -133,7 +131,7 @@ class VisibilityGraph:
 
 
     # Degree distribution, P(k)
-    def degree_dist(self, direction = "in", showPlot: bool = False, lnAxis: bool = False):
+    def degree_dist(self, direction = "in", showPlot: bool = False, lnAxis: bool = False, normalised: bool = False):
         if not self.directional and direction not in ["in", "out"]: raise Exception("You must specify direction 'in', 'out', or use on undirected graph.")
 
         if self.directional == False: degrees = np.array(self.G.degree())[0:,1]
@@ -150,7 +148,7 @@ class VisibilityGraph:
             #plt.show()
         
         degree_dist, _ = np.histogram(degrees, bins=bins)
-        return degree_dist
+        return degree_dist if not normalised else degree_dist/np.sum(degree_dist)
 
 
     # Degree degree distrubution, P(k, k')
@@ -179,6 +177,37 @@ class VisibilityGraph:
         # Matrice med antallet af forbindelser mellem noder med grad k (vandret) og noder med grad k' (lodret)
         degree_degree_dist, _, _ = np.histogram2d(k_list, kk_list, bins=bins)
         return degree_degree_dist.transpose()
+
+    def _exp(self, k, a, lamb): # privat eksponentialfunktion til MLE og curve_fit
+        y = a * np.exp(-lamb * k)
+        return y
+
+    # Bruger Maximum Likelihood Estimation til at finde lambda for en eksponentielt aftagende fordeling, baseret på den truncerede degree distribution
+    def find_lambda_MLE(self, k_min: int = 5, k_max: int = 20, scaling: float = 1.0):
+        degrees_dist = self.degree_dist(normalised=True)
+        
+        k_vals = np.arange(k_min, k_max)
+        degrees_dist_trunc = degrees_dist[k_min:k_max]
+        mean_k = np.dot(degrees_dist_trunc/np.sum(degrees_dist_trunc), (k_vals-k_min+2))
+
+        MLE = np.log((mean_k-1)/(mean_k-2))
+        variance = (1 + np.exp(MLE)) / (((np.sum(self.degree_dist())) * np.exp(MLE)) * (1 + np.exp(MLE) - np.exp(-MLE)))  
+        
+        K = np.linspace(0, len(degrees_dist), 1000)
+        return MLE, np.sqrt(variance), (K, self._exp(K, scaling, MLE))
+
+
+    # Udregner lambda ved at fitte en eksponentiel funktion til den truncerede degree distribution
+    def find_lambda_curve_fit(self, k_min: int = 5, k_max: int = 20):
+        degrees_dist = self.degree_dist(normalised=True)
+        
+        k_vals = np.arange(k_min, k_max)
+        degrees_dist_trunc = degrees_dist[k_min:k_max]
+
+        par, cov = curve_fit(self._exp, k_vals, degrees_dist_trunc)
+
+        K = np.linspace(0, len(degrees_dist), 1000)
+        return par[1], np.sqrt(np.diag(cov))[1], (K, self._exp(K, *par))
 
 
     # Tegn tidsserien
